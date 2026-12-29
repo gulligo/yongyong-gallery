@@ -30,6 +30,10 @@ button,.btn{border:0;border-radius:8px;padding:8px 11px;font-weight:600;font-siz
 .pg div{position:relative;aspect-ratio:1;background:#d8dde2;user-select:none}
 .pg img{width:100%;height:100%;object-fit:cover;pointer-events:none}
 .pg b{position:absolute;right:4px;bottom:2px;color:#fff}
+.pg .cf{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#2b3a4a;color:#fff;padding:6px;text-align:center;overflow:hidden}
+.pg .cf span{font-size:24px;font-weight:700}
+.pg .cf small{font-size:11px;word-break:break-all;margin-top:6px;line-height:1.3}
+#cvt{flex:1;min-height:200px;overflow:auto;background:#fff;color:#222;border:1px solid #ccc;border-radius:6px;padding:8px;font-size:11px;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
 .ov{display:none;position:fixed;inset:0;z-index:600;background:var(--bg);flex-direction:column;padding:12px;overflow-y:auto;overflow-x:hidden;touch-action:pan-y}
 .ov.show{display:flex}
 #gv{background:#0b1015;color:#fff;padding:0}
@@ -70,7 +74,7 @@ input,textarea{width:100%;font:inherit;padding:9px;border:1px solid var(--bd);bo
 <div class="wrap">
 <div class="side" id="gside"></div>
 <div class="main">
-<div class="bar"><span id="gtt" onclick="renGrp()"></span><small id="usg" onclick="showUsg()" style="color:var(--mu);white-space:nowrap;cursor:pointer"></small><button id="gmode" onclick="togM()"></button><button onclick="cycCols()">▦</button><button onclick="grpMenu()">⋯</button><label class="btn pri">＋<input type="file" accept="image/*,video/*" multiple hidden onchange="upP([...this.files]);this.value=''" /></label></div>
+<div class="bar"><span id="gtt" onclick="renGrp()"></span><small id="usg" onclick="showUsg()" style="color:var(--mu);white-space:nowrap;cursor:pointer"></small><button id="gmode" onclick="togM()"></button><button onclick="cycCols()">▦</button><button onclick="grpMenu()">⋯</button><label class="btn pri">＋<input type="file" accept="image/*,video/*,.html,.htm,.txt,.js,.css,.json" multiple hidden onchange="upP([...this.files]);this.value=''" /></label></div>
 <small id="gst" class="gst"></small>
 <div id="mpanel"></div>
 <div id="gbody"></div>
@@ -93,6 +97,14 @@ input,textarea{width:100%;font:inherit;padding:9px;border:1px solid var(--bd);bo
 <div id="gtools" style="display:none"><button id="gedit" onclick="editCap()">✎ 글</button><button id="gpb" onclick="penOn()">✍ 펜</button><button id="grot" onclick="rotP()">↻</button><button id="gdel" onclick="delG()">삭제</button></div>
 <div id="gpen"><span id="gpc" style="display:flex;gap:6px"></span><button id="gpw" onclick="penW()"></button><button id="gpe" onclick="penE()"></button><button onclick="penUndo()">↶</button><button class="pri" onclick="penDone()">완료</button></div>
 <div id="gced"><textarea id="gcti" maxlength="200" oninput="$('#gcap').textContent=this.value" placeholder="사진에 넣을 글을 적어 주세요"></textarea><div class="row"><button id="gcpb" onclick="capPos()"></button><span style="flex:1"></span><button onclick="capCancel()">취소</button><button class="pri" onclick="capSave()">저장</button></div></div>
+</div>
+
+<div class="ov" id="cv">
+<div class="row"><b id="cvn" style="flex:1;word-break:break-all"></b></div>
+<div class="ml" id="cvi"></div>
+<div class="row"><button onclick="cDown()">내려받기</button><button onclick="cCopy()">전체 복사</button><button onclick="cRen()">이름 바꾸기</button><span style="flex:1"></span><button class="red" id="cdel" onclick="cDel()">삭제</button></div>
+<pre id="cvt"></pre>
+<div class="row"><span style="flex:1"></span><button onclick="closeOv('cv')">닫기</button></div>
 </div>
 
 <div class="ov" id="medit">
@@ -121,7 +133,7 @@ const r=await fetch(API+path,opt);
 if(r.status===401){alert('비밀번호가 맞지 않습니다.');PW='';localStorage.removeItem('yy_pw');if(ask())return req(path,opt)}
 return r}
 async function put(k,b,t){const r=await req('/f/'+k,{method:'PUT',headers:{'content-type':t},body:b});if(!r.ok)throw new Error('업로드 실패 '+r.status)}
-async function del(keys){if(!keys.length)return;const r=await req('/api/del',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(keys)});if(!r.ok)throw new Error('응답 '+r.status)}
+async function del(keys){keys=keys.filter(Boolean);if(!keys.length)return;const r=await req('/api/del',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(keys)});if(!r.ok)throw new Error('응답 '+r.status)}
 async function delSrv(keys){try{await del(keys);usage()}catch(e){alert('서버에 연결할 수 없어 목록에서만 지웠습니다. 서버의 파일은 남아 있을 수 있습니다. ('+e.message+')')}}
 function save(){data.ts=Date.now();localStorage.setItem('yy_data',JSON.stringify(data));clearTimeout(pushT);pushT=setTimeout(push,1200)}
 async function push(){try{await req('/api/data',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(data)})}catch(e){}}
@@ -142,7 +154,7 @@ else if((data.ts||0)>(d.ts||0))push()}catch(e){srv('⚠ 서버 연결 안 됨 (�
 /* ===== 대그룹 / 사진 목록 ===== */
 let selG=null,lpFired=0,lpTimer=null,lpX=0,lpY=0;
 function render(){
-if(!data.groups.find(g=>g.id===galG)){const s=localStorage.getItem('yy_last');galG=data.groups.find(g=>g.id===s)?s:(data.groups[0]?data.groups[0].id:null)}else localStorage.setItem('yy_last',galG);
+if(!data.groups.find(g=>g.id===galG))galG=data.groups[0]?data.groups[0].id:null;
 const cg0=data.groups.find(x=>x.id===galG);$('#gside').innerHTML=data.groups.map(g=>`<div data-gid="${g.id}" class="${g.id===galG?'on':''}${g.id===selG?' sel':''}" onclick="tapG('${g.id}')">${esc(g.name)}<br><small>${(g.photos||[]).length}장</small></div>`).join('')+'<div onclick="addGrp()" style="color:var(--pri)">＋ 그룹</div><div onclick="togMemo()" style="color:var(--pri)">📝 메모'+(cg0&&cg0.memos&&cg0.memos.length?' ('+cg0.memos.length+')':'')+'</div>';
 $('#gst').textContent=selG?'옮길 자리의 그룹을 누르세요 (같은 그룹을 다시 누르면 취소)':'';
 renderBody();renderMemo()}
@@ -166,7 +178,7 @@ errShown=false;
 const g=data.groups.find(x=>x.id===galG);
 if(!g){$('#gtt').textContent='';$('#gmode').textContent='';$('#gbody').innerHTML='<div class="hint">왼쪽 아래 ＋ 그룹을 눌러 시작하세요</div>';return}
 g.photos=g.photos||[];$('#gtt').textContent=g.name;$('#gmode').textContent=g.manual?'🖐 직접':'📅 날짜';
-const cell=i=>`<div data-pid="${i.id}" onclick="tapP('${i.id}')"${i.id===selP?' class="sel"':''}><img src="${F(i.t)}"${i.rot?' style="transform:rotate('+i.rot+'deg)"':''} loading="lazy" decoding="async" onerror="imgErr(this)">${i.k==='v'?'<b>▶</b>':''}</div>`;
+const cell=i=>i.k==='c'?`<div data-pid="${i.id}" onclick="tapP('${i.id}')" class="cf${i.id===selP?' sel':''}"><span>&lt;/&gt;</span><small>${esc(i.name)}</small></div>`:`<div data-pid="${i.id}" onclick="tapP('${i.id}')"${i.id===selP?' class="sel"':''}><img src="${F(i.t)}"${i.rot?' style="transform:rotate('+i.rot+'deg)"':''} loading="lazy" decoding="async" onerror="imgErr(this)">${i.k==='v'?'<b>▶</b>':''}</div>`;
 const hint=selP?(g.manual?'선택됨 · 옮길 자리의 사진을 누르거나, 왼쪽에서 다른 그룹을 누르세요 (같은 사진을 다시 누르면 취소)':'선택됨 · 왼쪽에서 옮길 그룹을 누르세요 (사진을 누르면 취소)'):(g.manual?'사진을 1초 이상 누르면 옮길 수 있습니다':'');
 $('#gst').textContent=selG?'옮길 자리의 그룹을 누르세요 (같은 그룹을 다시 누르면 취소)':hint;applyCols();const hh='';
 if(g.manual){galList=[...g.photos];$('#gbody').innerHTML=hh+'<div class="pg">'+galList.map(cell).join('')+'</div>';return}
@@ -194,7 +206,13 @@ const rec=new MediaRecorder(out,{mimeType:mt,videoBitsPerSecond:3e6}),ch=[];rec.
 const done=new Promise(r=>rec.onstop=r);rec.start(1000);
 (function d(){if(v.ended)return;x.drawImage(v,0,0,c.width,c.height);requestAnimationFrame(d)})();
 await once(v,'ended');rec.stop();await done;const o=new Blob(ch,{type:mt.split(';')[0]});return o.size&&o.size<f.size?o:f}catch(e){return f}}
-async function one(f,gid){const v=f.type.startsWith('video'),id=uid(),d='g/'+gid+'/';let m,t,lat,lng,ext='jpg',at=f.lastModified,ar;
+async function oneC(f,gid){const id=uid(),ext=((f.name.match(/\.(\w+)$/)||[])[1]||'txt').toLowerCase();
+const app=prompt('어느 앱의 코드인가요? (예: 용용빵빵)\n파일: '+f.name,localStorage.getItem('yy_capp')||'');if(app===null)return null;
+const a=app.trim()||'코드';localStorage.setItem('yy_capp',a);
+const name=a+'_'+new Date().toLocaleDateString('sv-SE')+'.'+ext,p='g/'+gid+'/'+id+'.'+ext;
+await put(p,f,'text/plain; charset=utf-8');
+return{id,p,k:'c',name,at:Date.now(),sz:f.size}}
+async function one(f,gid){if(!/^(image|video)\//.test(f.type))return oneC(f,gid);const v=f.type.startsWith('video'),id=uid(),d='g/'+gid+'/';let m,t,lat,lng,ext='jpg',at=f.lastModified,ar;
 if(v){m=await packV(f);t=await vthumb(f);ext=m===f?(f.name.split('.').pop()||'mp4'):m.type.includes('mp4')?'mp4':'webm'}
 else{const g=await exifr.gps(f).catch(()=>null);if(g){lat=g.latitude;lng=g.longitude}
 const e=await exifr.parse(f,['DateTimeOriginal']).catch(()=>null);if(e&&e.DateTimeOriginal)at=+e.DateTimeOriginal;
@@ -205,7 +223,7 @@ return{id,p,t:tp,k:v?'v':'p',lat,lng,at,ar}}
 async function upP(fs){const g=data.groups.find(x=>x.id===galG);if(!g)return alert('먼저 왼쪽 아래 ＋ 그룹으로 그룹을 만들어 주세요.');
 const st=$('#gst');let n=0;
 for(const f of fs){st.textContent='올리는 중 '+(++n)+'/'+fs.length+' (영상은 시간이 걸립니다. 화면을 켜 두세요)';
-try{g.photos.push(await one(f,g.id));save()}catch(e){alert(f.name+' 실패: '+e.message)}}
+try{const r=await one(f,g.id);if(r){g.photos.push(r);save()}}catch(e){alert(f.name+' 실패: '+e.message)}}
 st.textContent='';render();usage()}
 
 /* ===== 뒤로가기 처리 ===== */
@@ -216,7 +234,17 @@ const i=ovs.findIndex(o=>o.id===id);if(i>=0){const o=ovs.splice(i,1)[0];document
 window.addEventListener('popstate',()=>{const t=ovs.pop();if(t){document.getElementById(t.id).classList.remove('show');if(t.onClose)t.onClose()}});
 
 /* ===== 크게 보기 ===== */
-function viewP(id){gi=galList;gx=galList.findIndex(x=>x.id===id);
+let cIt=null,cTx='',cArm=false;
+async function openC(it){cIt=it;cTx='';cArm=false;$('#cvn').textContent=it.name;$('#cvi').textContent='올린 날짜 '+new Date(it.at).toLocaleString('ko-KR')+' · '+Math.max(1,Math.round((it.sz||0)/1024))+'KB';$('#cvt').textContent='불러오는 중...';$('#cdel').textContent='삭제';openOv('cv');
+try{const r=await fetch(F(it.p));if(!r.ok)throw new Error('서버 응답 '+r.status);cTx=await r.text();$('#cvt').textContent=cTx}catch(e){$('#cvt').textContent='불러오기 실패 ('+e.message+')'}}
+function cDown(){if(!cTx)return alert('아직 코드를 불러오지 못했습니다.');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([cTx],{type:/\.html?$/i.test(cIt.name)?'text/html':'text/plain'}));a.download=cIt.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function cCopy(){if(!cTx)return alert('아직 코드를 불러오지 못했습니다.');navigator.clipboard.writeText(cTx).then(()=>alert('전체 복사했습니다 ('+cTx.length.toLocaleString()+'자)')).catch(e=>alert('복사 실패: '+e.message))}
+function cRen(){const n=prompt('새 이름',cIt.name);if(!n||!n.trim())return;cIt.name=n.trim();save();$('#cvn').textContent=cIt.name;render()}
+function cDel(){const b=$('#cdel');if(!cArm){cArm=true;b.textContent='한 번 더 누르면 삭제됩니다';setTimeout(()=>{cArm=false;b.textContent='삭제'},3000);return}
+cArm=false;const g=data.groups.find(x=>(x.photos||[]).some(i=>i.id===cIt.id));if(g){g.photos=g.photos.filter(i=>i.id!==cIt.id);save()}
+closeOv('cv');render();delSrv([cIt.p])}
+function viewP(id){const c=galList.find(x=>x.id===id);if(c&&c.k==='c')return openC(c);
+gi=galList.filter(x=>x.k!=='c');gx=gi.findIndex(x=>x.id===id);
 openOv('gv',()=>{const cur=gi[gx];penOff();$('#gm').innerHTML='';if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});if(cur)setTimeout(()=>popTile(cur.id),120)});
 if(localStorage.getItem('yy_fs')!=='0'){const e=$('#gv'),f=e.requestFullscreen||e.webkitRequestFullscreen;if(f){const p=f.call(e);if(p&&p.catch)p.catch(()=>{})}}
 showG()}
